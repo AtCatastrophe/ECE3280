@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autonomous Network Slicing Marketplace</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="course">ECE3280 Final Project · Verifiable Artifact</p>
+      <h1>Autonomous Network Slicing Marketplace</h1>
+      <p class="subtitle">Manual first-round bidding for the basic case, then strategy-driven repeated bidding for the frontier extension.</p>
+    </div>
+    <button id="runBtn" class="primary">Run Simulation</button>
+  </header>
+
+  <main class="layout">
+    <aside class="panel controls" aria-label="Simulation controls">
+      <section>
+        <h2>Scenario</h2>
+        <div class="preset-row">
+          <button class="preset active" data-preset="balanced">Balanced</button>
+          <button class="preset" data-preset="scarce">Scarce</button>
+          <button class="preset" data-preset="heterogeneous">Heterogeneous</button>
+        </div>
+      </section>
+
+      <section class="control-grid">
+        <label>Tenants
+          <input id="tenants" type="number" min="4" max="40" value="12">
+        </label>
+        <label>Capacity
+          <input id="capacity" type="number" min="20" max="500" value="120">
+        </label>
+        <label>Rounds
+          <input id="rounds" type="number" min="1" max="200" value="60">
+        </label>
+        <label>Seed
+          <input id="seed" type="number" min="1" max="99999" value="3280">
+        </label>
+      </section>
+
+      <section>
+        <h2>Mechanism & Security</h2>
+        <label>Allocation Algorithm
+          <select id="algorithm" class="primary-select"
+            style="width: 100%; height: 38px; border-radius: 6px; border: 1px solid #cbd5df;">
+            <option value="GSP">Generalized Second Price (GSP)</option>
+            <option value="VCG">Vickrey-Clarke-Groves (VCG)</option>
+          </select>
+        </label>
+        <div style="margin-top: 15px; display: grid; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <input id="enableCollusion" type="checkbox"> Enable Collusion (T1-T3)
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <input id="enableShading" type="checkbox"> Enable Malicious Shading
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Strategy Mix</h2>
+        <label class="range">Conservative <span id="conservativeOut">40%</span>
+          <input id="conservative" type="range" min="0" max="100" value="40">
+        </label>
+        <label class="range">Aggressive <span id="aggressiveOut">30%</span>
+          <input id="aggressive" type="range" min="0" max="100" value="30">
+        </label>
+        <label class="range">Utility-aware <span id="utilityOut">30%</span>
+          <input id="utility" type="range" min="0" max="100" value="30">
+        </label>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>Manual Round-1 Bids</h2>
+          <button id="resetBidsBtn" class="small-btn" type="button">Reset</button>
+        </div>
+        <p class="helper">These inputs are the one-shot bids for the basic simulator and the first-round bids for the frontier simulator.</p>
+        <div class="bid-editor" id="bidEditor"></div>
+      </section>
+
+      <section>
+        <h2>Project Frame</h2>
+        <dl class="facts">
+          <dt>Methodology</dt><dd>Game theory, mechanism design, optimization, learning</dd>
+          <dt>Mechanisms</dt><dd>Equal share, static GSP-like auction, adaptive auction</dd>
+          <dt>Metrics</dt><dd>Welfare, revenue, QoS violation, Jain fairness, bid stability</dd>
+        </dl>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <section class="hero-band">
+        <canvas id="marketCanvas" width="1100" height="260" aria-label="Marketplace visualization"></canvas>
+        <div class="hero-copy">
+          <p>Basic: one manually entered auction round. Frontier: the same manual bids start round 1, then tenants update bids automatically using conservative, aggressive, or utility-aware rules.</p>
+        </div>
+      </section>
+
+      <section class="metrics-grid" aria-label="Summary metrics">
+        <article id="welfareMetric" class="metric"><span>Adaptive Welfare</span><strong id="welfareNow">0</strong></article>
+        <article id="revenueMetric" class="metric"><span>Operator Revenue</span><strong id="revenueNow">0</strong></article>
+        <article id="qosMetric" class="metric"><span>QoS Violation</span><strong id="qosNow">0%</strong></article>
+        <article id="fairnessMetric" class="metric"><span>Fairness</span><strong id="fairnessNow">0.00</strong></article>
+      </section>
+
+      <section class="chart-panel">
+        <div class="chart-title">
+          <div>
+            <h2>Repeated-Round Evaluation</h2>
+            <p id="algorithmNote" class="algorithm-note">Algorithm: GSP · Value-aware adaptive bidding</p>
+          </div>
+          <div class="legend">
+            <span><i class="adaptive"></i> Adaptive auction</span>
+            <span><i class="static"></i> Manual fixed-bid auction</span>
+            <span><i class="equal"></i> Equal share</span>
+            <button id="presentationBtn" class="collapse-btn" type="button" aria-label="Collapse controls" aria-pressed="false" title="Collapse controls">‹</button>
+          </div>
+        </div>
+        <canvas id="chartCanvas" width="1100" height="420" aria-label="Metric charts"></canvas>
+      </section>
+
+      <section class="two-col">
+        <article class="panel">
+          <h2>Final Round Comparison</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Mechanism</th>
+                <th>Welfare</th>
+                <th>Revenue</th>
+                <th>QoS Viol.</th>
+                <th>Fairness</th>
+                <th>Bid Stability</th>
+              </tr>
+            </thead>
+            <tbody id="resultRows"></tbody>
+          </table>
+        </article>
+
+        <article class="panel">
+          <h2>Frontier Verification</h2>
+          <ul id="verificationList" class="checks"></ul>
+          <p class="note">Fail-soft fallback: the static GSP-like allocator, equal-share baseline, and metric evaluation remain available even if adaptive bidding is disabled.</p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h2>Adaptive Strategy Rules</h2>
+        <div class="rule-grid">
+          <article>
+            <h3>Conservative</h3>
+            <p>If QoS is unmet, increase bid mildly. If payment per unit is too high, decrease bid. Otherwise shade bid down slightly to avoid overpaying.</p>
+          </article>
+          <article>
+            <h3>Aggressive</h3>
+            <p>If QoS is unmet, increase bid strongly. If fully served, reduce slightly. Otherwise keep raising bid to improve priority under scarce capacity.</p>
+          </article>
+          <article>
+            <h3>Utility-aware</h3>
+            <p>If QoS is unmet, raise bid. If utility is negative, reduce bid sharply. If service is high but expensive, reduce bid; otherwise explore upward gently.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Tenant State Snapshot</h2>
+        <div class="tenant-strip" id="tenantStrip"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
